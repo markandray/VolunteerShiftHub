@@ -1,11 +1,13 @@
 package edu.sst.volunteershifthub.repository;
 
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Optional;
 
 public interface OrganizerProfileRepository
@@ -13,11 +15,22 @@ public interface OrganizerProfileRepository
 
     Optional<OrganizerProfile> findByEmailIgnoreCase(String email);
 
-    @Query("""
-        SELECT DISTINCT p
-        FROM OrganizerProfile p
-        JOIN p.causes c
-        WHERE LOWER(c) = LOWER(:tag)
-        """)
-    List<OrganizerProfile> findDistinctByTag(@Param("tag") String tag);
+    @Query(
+        value = """
+            SELECT DISTINCT p
+            FROM OrganizerProfile p
+            JOIN p.causes c
+            WHERE LOWER(c) = LOWER(:tag)
+            """,
+        countQuery = """
+            SELECT COUNT(DISTINCT p.id)
+            FROM OrganizerProfile p
+            JOIN p.causes c
+            WHERE LOWER(c) = LOWER(:tag)
+            """
+    )
+    Page<OrganizerProfile> findDistinctByTag(
+            @Param("tag") String tag,
+            Pageable pageable
+    );
 }

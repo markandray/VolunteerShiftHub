@@ -445,11 +445,11 @@ class VolunteerShiftServiceIntegrationTests {
         );
 
         assertTrue(
-                shiftService.findByOwnerId(firstOwner).isEmpty()
+                shiftService.findByOwnerId(firstOwner, 0, 100).getContent().isEmpty()
         );
 
         assertTrue(
-                shiftService.findByOwnerId(secondOwner)
+                shiftService.findByOwnerId(secondOwner, 0, 100).getContent()
                         .stream()
                         .anyMatch(shift ->
                                 shift.getId().equals(updated.getId()))
@@ -461,7 +461,7 @@ class VolunteerShiftServiceIntegrationTests {
 
         assertThrows(
                 OrganizerProfileNotFoundException.class,
-                () -> shiftService.findByOwnerId(MISSING_ID)
+                () -> shiftService.findByOwnerId(MISSING_ID, 0, 10)
         );
     }
 
@@ -471,7 +471,7 @@ class VolunteerShiftServiceIntegrationTests {
         Long ownerId = createOrganizer();
 
         assertTrue(
-                shiftService.findByOwnerId(ownerId).isEmpty()
+                shiftService.findByOwnerId(ownerId, 0, 100).getContent().isEmpty()
         );
     }
 
@@ -487,7 +487,7 @@ class VolunteerShiftServiceIntegrationTests {
         createShift(secondOwner);
 
         List<VolunteerShiftResponse> results =
-                shiftService.findByOwnerId(firstOwner);
+                shiftService.findByOwnerId(firstOwner, 0, 100).getContent();
 
         assertEquals(2, results.size());
 
@@ -521,7 +521,7 @@ class VolunteerShiftServiceIntegrationTests {
 
         assertThrows(
                 InvalidRequestException.class,
-                () -> shiftService.findByOwnerId(ownerId)
+                () -> shiftService.findByOwnerId(ownerId, 0, 10)
         );
     }
 
@@ -532,7 +532,7 @@ class VolunteerShiftServiceIntegrationTests {
 
         assertThrows(
                 InvalidRequestException.class,
-                () -> shiftService.searchByTag(tag)
+                () -> shiftService.searchByTag(tag, 0, 10)
         );
     }
 
@@ -541,7 +541,7 @@ class VolunteerShiftServiceIntegrationTests {
 
         assertThrows(
                 InvalidRequestException.class,
-                () -> shiftService.searchByTag("a".repeat(41))
+                () -> shiftService.searchByTag("a".repeat(41), 0, 10)
         );
     }
 
@@ -552,7 +552,7 @@ class VolunteerShiftServiceIntegrationTests {
                 createShift(createOrganizer());
 
         assertTrue(
-                shiftService.searchByTag("  CLEANUP  ")
+                shiftService.searchByTag("  CLEANUP  ", 0, 100).getContent()
                         .stream()
                         .anyMatch(shift ->
                                 shift.getId().equals(original.getId()))

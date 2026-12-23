@@ -4,18 +4,20 @@ import edu.sst.volunteershifthub.dto.VolunteerShiftCreateRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftReplaceRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftPatchRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftResponse;
+import edu.sst.volunteershifthub.dto.VolunteerShiftPageResponse;
 import edu.sst.volunteershifthub.exception.InvalidRequestException;
 import edu.sst.volunteershifthub.service.VolunteerShiftService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/listings")
@@ -39,10 +41,15 @@ public class VolunteerShiftController {
     }
 
     @GetMapping
-    public ResponseEntity<List<VolunteerShiftResponse>> findAll() {
+    public ResponseEntity<VolunteerShiftPageResponse> findAll(
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(0) int page,
+
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(1) @Max(100) int size) {
 
         return ResponseEntity.ok(
-                shiftService.findAll()
+                shiftService.findAll(page, size)
         );
     }
 
@@ -76,27 +83,46 @@ public class VolunteerShiftController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<VolunteerShiftResponse>> searchByTag(
-            @RequestParam("tag") @NotBlank String tag) {
+    public ResponseEntity<VolunteerShiftPageResponse> searchByTag(
+            @RequestParam("tag") @NotBlank String tag,
+
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(0) int page,
+
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(1) @Max(100) int size) {
 
         String normalizedTag = tag.strip();
 
-        if (normalizedTag.isEmpty() || normalizedTag.length() > 40) {
+        if (normalizedTag.isEmpty()
+                || normalizedTag.length() > 40) {
+
             throw new InvalidRequestException(
-                    "Tag must contain between 1 and 40 characters");
+                    "Tag must contain between 1 and 40 characters"
+            );
         }
 
         return ResponseEntity.ok(
-                shiftService.searchByTag(normalizedTag)
+                shiftService.searchByTag(
+                        normalizedTag, page, size
+                )
         );
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public ResponseEntity<List<VolunteerShiftResponse>> findByOwnerId(
-            @PathVariable("ownerId") @Positive Long ownerId) {
+    public ResponseEntity<VolunteerShiftPageResponse> findByOwnerId(
+            @PathVariable("ownerId") @Positive Long ownerId,
+
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(0) int page,
+
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(1) @Max(100) int size) {
 
         return ResponseEntity.ok(
-                shiftService.findByOwnerId(ownerId)
+                shiftService.findByOwnerId(
+                        ownerId, page, size
+                )
         );
     }
 }

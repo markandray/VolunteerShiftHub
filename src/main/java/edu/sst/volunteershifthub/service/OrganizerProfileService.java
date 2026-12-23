@@ -4,6 +4,7 @@ import edu.sst.volunteershifthub.dto.OrganizerProfileCreateRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
+import edu.sst.volunteershifthub.dto.OrganizerProfilePageResponse;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.exception.DuplicateOrganizerProfileEmailException;
 import edu.sst.volunteershifthub.exception.InvalidRequestException;
@@ -12,11 +13,14 @@ import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -49,12 +53,17 @@ public class OrganizerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizerProfileResponse> findAll() {
+    public OrganizerProfilePageResponse findAll(
+            int page, int size) {
 
-        return organizerRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        Pageable pageable = createPageable(page, size);
+
+        return toPageResponse(
+                PaginationSupport.fetchPage(
+                        pageable,
+                        organizerRepository::findAll
+                )
+        );
     }
 
     @Transactional(readOnly = true)
@@ -118,7 +127,10 @@ public class OrganizerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizerProfileResponse> searchByTag(String tag) {
+    public OrganizerProfilePageResponse searchByTag(
+            String tag, int page, int size) {
+
+        Pageable pageable = createPageable(page, size);
 
         if (tag == null || tag.isBlank()) {
             throw new InvalidRequestException(
@@ -134,10 +146,54 @@ public class OrganizerProfileService {
             );
         }
 
-        return organizerRepository.findDistinctByTag(normalizedTag)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toPageResponse(
+                PaginationSupport.fetchPage(
+                        pageable,
+                        p -> organizerRepository.findDistinctByTag(
+                                normalizedTag, p
+                        )
+                )
+        );
+    }
+
+    private Pageable createPageable(int page, int size) {
+
+        if (page < 0) {
+            throw new InvalidRequestException(
+                    "Page must be greater than or equal to 0"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new InvalidRequestException(
+                    "Size must be between 1 and 100"
+            );
+        }
+
+        return PageRequest.of(
+                page,
+                size,
+                Sort.by("id").ascending()
+        );
+    }
+
+    private OrganizerProfilePageResponse toPageResponse(
+            Page<OrganizerProfile> result) {
+
+        Page<OrganizerProfileResponse> mapped =
+                result.map(this::toResponse);
+
+        boolean noMatches = mapped.getTotalElements() == 0;
+
+        return new OrganizerProfilePageResponse(
+                mapped.getContent(),
+                mapped.getNumber(),
+                mapped.getSize(),
+                mapped.getTotalElements(),
+                mapped.getTotalPages(),
+                noMatches || mapped.isFirst(),
+                noMatches || (long) mapped.getNumber() + 1 >= mapped.getTotalPages()
+        );
     }
 
     private OrganizerProfile getOrganizerOrThrow(Long id) {

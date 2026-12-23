@@ -546,6 +546,6 @@ class OrganizerProfileValidationTests {
                         .param("tag", "  " + tag + "  "))
                 .andExpect(status().isOk());
 
-        verify(organizerService).searchByTag(tag);
+        verify(organizerService).searchByTag(tag, 0, 10);
     }
 }

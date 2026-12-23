@@ -612,7 +612,7 @@ class VolunteerShiftValidationTests {
         mockMvc.perform(get("/api/listings/by-owner/1"))
                 .andExpect(status().isOk());
 
-        verify(shiftService).findByOwnerId(1L);
+        verify(shiftService).findByOwnerId(1L, 0, 10);
     }
 
     // Search parameter validation
@@ -662,6 +662,6 @@ class VolunteerShiftValidationTests {
                         .param("tag", "  " + tag + "  "))
                 .andExpect(status().isOk());
 
-        verify(shiftService).searchByTag(tag);
+        verify(shiftService).searchByTag(tag, 0, 10);
     }
 }

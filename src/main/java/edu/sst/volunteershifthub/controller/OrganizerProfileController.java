@@ -4,18 +4,20 @@ import edu.sst.volunteershifthub.dto.OrganizerProfileCreateRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
+import edu.sst.volunteershifthub.dto.OrganizerProfilePageResponse;
 import edu.sst.volunteershifthub.exception.InvalidRequestException;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/profiles")
@@ -42,10 +44,15 @@ public class OrganizerProfileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<OrganizerProfileResponse>> findAll() {
+    public ResponseEntity<OrganizerProfilePageResponse> findAll(
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(0) int page,
+
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(1) @Max(100) int size) {
 
         return ResponseEntity.ok(
-                organizerService.findAll()
+                organizerService.findAll(page, size)
         );
     }
 
@@ -79,18 +86,29 @@ public class OrganizerProfileController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<OrganizerProfileResponse>> searchByTag(
-            @RequestParam("tag") @NotBlank String tag) {
+    public ResponseEntity<OrganizerProfilePageResponse> searchByTag(
+            @RequestParam("tag") @NotBlank String tag,
+
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(0) int page,
+
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(1) @Max(100) int size) {
 
         String normalizedTag = tag.strip();
 
-        if (normalizedTag.isEmpty() || normalizedTag.length() > 40) {
+        if (normalizedTag.isEmpty()
+                || normalizedTag.length() > 40) {
+
             throw new InvalidRequestException(
-                    "Tag must contain between 1 and 40 characters");
+                    "Tag must contain between 1 and 40 characters"
+            );
         }
 
         return ResponseEntity.ok(
-                organizerService.searchByTag(normalizedTag)
+                organizerService.searchByTag(
+                        normalizedTag, page, size
+                )
         );
     }
 }

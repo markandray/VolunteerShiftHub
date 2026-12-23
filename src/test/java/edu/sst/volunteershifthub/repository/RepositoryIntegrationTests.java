@@ -1,5 +1,8 @@
 package edu.sst.volunteershifthub.repository;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.entity.VolunteerShift;
 
@@ -118,7 +121,7 @@ class RepositoryIntegrationTests {
         );
 
         var results = organizerRepository
-                .findDistinctByTag("ENVIRONMENT");
+                .findDistinctByTag("ENVIRONMENT", PageRequest.of(0, 100, Sort.by("id").ascending())).getContent();
 
         assertEquals(1, results.size());
         assertEquals(organizer.getId(), results.get(0).getId());
@@ -134,7 +137,7 @@ class RepositoryIntegrationTests {
         );
 
         assertTrue(
-                organizerRepository.findDistinctByTag("env").isEmpty()
+                organizerRepository.findDistinctByTag("env", PageRequest.of(0, 100, Sort.by("id").ascending())).isEmpty()
         );
     }
 
@@ -183,7 +186,7 @@ class RepositoryIntegrationTests {
                 Set.of("cleanup", "Cleanup")
         );
 
-        var results = shiftRepository.findDistinctByTag("CLEANUP");
+        var results = shiftRepository.findDistinctByTag("CLEANUP", PageRequest.of(0, 100, Sort.by("id").ascending())).getContent();
 
         assertEquals(1, results.size());
         assertEquals(shift.getId(), results.get(0).getId());
@@ -205,7 +208,7 @@ class RepositoryIntegrationTests {
         );
 
         assertTrue(
-                shiftRepository.findDistinctByTag("clean").isEmpty()
+                shiftRepository.findDistinctByTag("clean", PageRequest.of(0, 100, Sort.by("id").ascending())).isEmpty()
         );
     }
 
@@ -236,7 +239,7 @@ class RepositoryIntegrationTests {
                 "Teaching", secondOwner, Set.of("education")
         );
 
-        var results = shiftRepository.findByOwner_Id(firstOwner.getId());
+        var results = shiftRepository.findByOwner_Id(firstOwner.getId(), PageRequest.of(0, 100, Sort.by("id").ascending())).getContent();
 
         assertEquals(2, results.size());
 
@@ -255,7 +258,7 @@ class RepositoryIntegrationTests {
     void shouldReturnEmptyForUnknownOwner() {
 
         assertTrue(
-                shiftRepository.findByOwner_Id(-1L).isEmpty()
+                shiftRepository.findByOwner_Id(-1L, PageRequest.of(0, 100, Sort.by("id").ascending())).isEmpty()
         );
     }
 }

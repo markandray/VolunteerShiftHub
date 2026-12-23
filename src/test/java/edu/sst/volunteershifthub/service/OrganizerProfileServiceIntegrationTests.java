@@ -428,7 +428,7 @@ class OrganizerProfileServiceIntegrationTests {
 
         assertThrows(
                 InvalidRequestException.class,
-                () -> organizerService.searchByTag(tag)
+                () -> organizerService.searchByTag(tag, 0, 10)
         );
     }
 
@@ -437,8 +437,7 @@ class OrganizerProfileServiceIntegrationTests {
 
         assertThrows(
                 InvalidRequestException.class,
-                () -> organizerService.searchByTag(
-                        "a".repeat(41))
+                () -> organizerService.searchByTag("a".repeat(41), 0, 10)
         );
     }
 
@@ -449,7 +448,7 @@ class OrganizerProfileServiceIntegrationTests {
                 createOrganizer(uniqueEmail());
 
         assertTrue(
-                organizerService.searchByTag("  ENVIRONMENT  ")
+                organizerService.searchByTag("  ENVIRONMENT  ", 0, 100).getContent()
                         .stream()
                         .anyMatch(result ->
                                 result.getId().equals(
