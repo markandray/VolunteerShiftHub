@@ -5,13 +5,15 @@ import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
+import edu.sst.volunteershifthub.exception.DuplicateOrganizerProfileEmailException;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
+import edu.sst.volunteershifthub.exception.OrganizerProfileNotFoundException;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -43,19 +45,7 @@ public class OrganizerProfileService {
         organizer.setMission(request.getMission());
         organizer.setCauses(new HashSet<>(request.getCauses()));
 
-        try {
-            OrganizerProfile saved =
-                    organizerRepository.saveAndFlush(organizer);
-
-            return toResponse(saved);
-
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Organizer data conflicts with a database constraint",
-                    exception
-            );
-        }
+        return saveOrganizer(organizer);
     }
 
     @Transactional(readOnly = true)
@@ -90,18 +80,7 @@ public class OrganizerProfileService {
         organizer.setMission(request.getMission());
         organizer.setCauses(new HashSet<>(request.getCauses()));
 
-        try {
-            return toResponse(
-                    organizerRepository.saveAndFlush(organizer)
-            );
-
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Organizer data conflicts with a database constraint",
-                    exception
-            );
-        }
+        return saveOrganizer(organizer);
     }
 
     public OrganizerProfileResponse patch(
@@ -135,31 +114,27 @@ public class OrganizerProfileService {
             );
         }
 
-        try {
-            return toResponse(
-                    organizerRepository.saveAndFlush(organizer)
-            );
-
-        } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Organizer data conflicts with a database constraint",
-                    exception
-            );
-        }
+        return saveOrganizer(organizer);
     }
 
     @Transactional(readOnly = true)
     public List<OrganizerProfileResponse> searchByTag(String tag) {
 
         if (tag == null || tag.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw new InvalidRequestException(
                     "Tag must not be blank"
             );
         }
 
-        return organizerRepository.findDistinctByTag(tag)
+        String normalizedTag = tag.strip();
+
+        if (normalizedTag.length() > 40) {
+            throw new InvalidRequestException(
+                    "Tag must contain between 1 and 40 characters"
+            );
+        }
+
+        return organizerRepository.findDistinctByTag(normalizedTag)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -167,11 +142,17 @@ public class OrganizerProfileService {
 
     private OrganizerProfile getOrganizerOrThrow(Long id) {
 
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException(
+                    "Organizer ID must be positive"
+            );
+        }
+
         return organizerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Organizer profile not found: " + id
-                ));
+                .orElseThrow(() ->
+                        new OrganizerProfileNotFoundException(
+                                "Organizer profile not found: " + id
+                        ));
     }
 
     private void ensureEmailAvailable(
@@ -181,8 +162,7 @@ public class OrganizerProfileService {
                 .ifPresent(existing -> {
 
                     if (!existing.getId().equals(currentId)) {
-                        throw new ResponseStatusException(
-                                HttpStatus.CONFLICT,
+                        throw new DuplicateOrganizerProfileEmailException(
                                 "Organizer email already exists"
                         );
                     }
@@ -191,7 +171,64 @@ public class OrganizerProfileService {
 
     private String normalizeEmail(String email) {
 
-        return email.toLowerCase(Locale.ROOT);
+        if (email == null || email.isBlank()) {
+            throw new InvalidRequestException(
+                    "Organizer email is required"
+            );
+        }
+
+        return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private OrganizerProfileResponse saveOrganizer(
+            OrganizerProfile organizer) {
+
+        try {
+
+            OrganizerProfile saved =
+                    organizerRepository.saveAndFlush(organizer);
+
+            return toResponse(saved);
+
+        } catch (DataIntegrityViolationException exception) {
+
+            if (isDuplicateEmailViolation(exception)) {
+                throw new DuplicateOrganizerProfileEmailException(
+                        "Organizer email already exists",
+                        exception
+                );
+            }
+
+            throw exception;
+        }
+    }
+
+    private boolean isDuplicateEmailViolation(Throwable exception) {
+
+        Throwable cause = exception;
+
+        while (cause != null) {
+
+            if (cause instanceof ConstraintViolationException violation) {
+
+                String constraintName = violation.getConstraintName();
+
+                if ("23505".equals(violation.getSQLState())
+                        && (
+                            "ukr35wjfastsdsqhvxlsbbwdfk4"
+                                    .equalsIgnoreCase(constraintName)
+                            || "organizer_profiles_email_key"
+                                    .equalsIgnoreCase(constraintName)
+                        )) {
+
+                    return true;
+                }
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 
     private OrganizerProfileResponse toResponse(

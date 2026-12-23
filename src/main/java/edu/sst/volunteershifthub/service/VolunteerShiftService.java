@@ -6,13 +6,14 @@ import edu.sst.volunteershifthub.dto.VolunteerShiftPatchRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftResponse;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.entity.VolunteerShift;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
+import edu.sst.volunteershifthub.exception.OrganizerProfileNotFoundException;
+import edu.sst.volunteershifthub.exception.VolunteerShiftNotFoundException;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -38,20 +39,17 @@ public class VolunteerShiftService {
     public VolunteerShiftResponse create(
             VolunteerShiftCreateRequest request) {
 
-        OrganizerProfile owner = getOwnerOrThrow(
-                request.getOwnerId()
-        );
+        OrganizerProfile owner =
+                getOwnerOrThrow(request.getOwnerId());
 
         VolunteerShift shift = new VolunteerShift();
 
-        shift.setTitle(request.getTitle().trim());
-        shift.setDescription(request.getDescription().trim());
+        shift.setTitle(request.getTitle().strip());
+        shift.setDescription(request.getDescription().strip());
         shift.setCauseTags(normalizeTags(request.getCauseTags()));
         shift.setOwner(owner);
 
-        VolunteerShift savedShift = shiftRepository.save(shift);
-
-        return toResponse(savedShift);
+        return toResponse(shiftRepository.save(shift));
     }
 
     public List<VolunteerShiftResponse> findAll() {
@@ -74,18 +72,15 @@ public class VolunteerShiftService {
 
         VolunteerShift shift = getShiftOrThrow(id);
 
-        OrganizerProfile owner = getOwnerOrThrow(
-                request.getOwnerId()
-        );
+        OrganizerProfile owner =
+                getOwnerOrThrow(request.getOwnerId());
 
-        shift.setTitle(request.getTitle().trim());
-        shift.setDescription(request.getDescription().trim());
+        shift.setTitle(request.getTitle().strip());
+        shift.setDescription(request.getDescription().strip());
         shift.setCauseTags(normalizeTags(request.getCauseTags()));
         shift.setOwner(owner);
 
-        VolunteerShift savedShift = shiftRepository.save(shift);
-
-        return toResponse(savedShift);
+        return toResponse(shiftRepository.save(shift));
     }
 
     @Transactional
@@ -102,12 +97,12 @@ public class VolunteerShiftService {
         }
 
         if (request.getTitle() != null) {
-            shift.setTitle(request.getTitle().trim());
+            shift.setTitle(request.getTitle().strip());
         }
 
         if (request.getDescription() != null) {
             shift.setDescription(
-                    request.getDescription().trim()
+                    request.getDescription().strip()
             );
         }
 
@@ -117,28 +112,32 @@ public class VolunteerShiftService {
             );
         }
 
-        VolunteerShift savedShift = shiftRepository.save(shift);
-
-        return toResponse(savedShift);
+        return toResponse(shiftRepository.save(shift));
     }
 
     public List<VolunteerShiftResponse> searchByTag(String tag) {
 
         if (tag == null || tag.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw new InvalidRequestException(
                     "Tag must not be blank"
             );
         }
 
-        return shiftRepository.findDistinctByTag(tag.trim())
+        String normalizedTag = tag.strip();
+
+        if (normalizedTag.length() > 40) {
+            throw new InvalidRequestException(
+                    "Tag must contain between 1 and 40 characters"
+            );
+        }
+
+        return shiftRepository.findDistinctByTag(normalizedTag)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    public List<VolunteerShiftResponse> findByOwnerId(
-            Long ownerId) {
+    public List<VolunteerShiftResponse> findByOwnerId(Long ownerId) {
 
         getOwnerOrThrow(ownerId);
 
@@ -150,27 +149,38 @@ public class VolunteerShiftService {
 
     private VolunteerShift getShiftOrThrow(Long id) {
 
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException(
+                    "Volunteer shift ID must be positive"
+            );
+        }
+
         return shiftRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Volunteer shift not found with ID: " + id
-                ));
+                .orElseThrow(() ->
+                        new VolunteerShiftNotFoundException(
+                                "Volunteer shift not found with ID: " + id
+                        ));
     }
 
     private OrganizerProfile getOwnerOrThrow(Long ownerId) {
 
         if (ownerId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw new InvalidRequestException(
                     "Owner ID is required"
             );
         }
 
+        if (ownerId <= 0) {
+            throw new InvalidRequestException(
+                    "Owner ID must be positive"
+            );
+        }
+
         return organizerRepository.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Organizer not found with ID: " + ownerId
-                ));
+                .orElseThrow(() ->
+                        new OrganizerProfileNotFoundException(
+                                "Organizer not found with ID: " + ownerId
+                        ));
     }
 
     private Set<String> normalizeTags(List<String> tags) {
@@ -179,7 +189,7 @@ public class VolunteerShiftService {
 
         for (String tag : tags) {
             normalizedTags.add(
-                    tag.trim().toLowerCase(Locale.ROOT)
+                    tag.strip().toLowerCase(Locale.ROOT)
             );
         }
 
