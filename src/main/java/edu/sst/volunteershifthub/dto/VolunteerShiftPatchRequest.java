@@ -16,13 +16,16 @@ public class VolunteerShiftPatchRequest {
 
     @Pattern(regexp = "(?s).*\\S.*")
     @Size(min = 2, max = 100)
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     private String title;
 
     @Pattern(regexp = "(?s).*\\S.*")
     @Size(min = 5, max = 1000)
+    @JsonDeserialize(using = StrictStringDeserializer.class)
     private String description;
 
     @Size(max = 10)
+    @JsonDeserialize(contentUsing = StrictStringDeserializer.class)
     private List<@NotBlank @Size(min = 1, max = 40) String> causeTags;
 
     @Positive
