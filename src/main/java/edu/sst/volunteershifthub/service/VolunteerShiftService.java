@@ -173,7 +173,7 @@ public class VolunteerShiftService {
                 ));
     }
 
-    private Set<String> normalizeTags(Set<String> tags) {
+    private Set<String> normalizeTags(List<String> tags) {
 
         Set<String> normalizedTags = new HashSet<>();
 

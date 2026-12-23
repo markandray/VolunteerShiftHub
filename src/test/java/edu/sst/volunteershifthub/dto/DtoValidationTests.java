@@ -51,7 +51,7 @@ class DtoValidationTests {
 
         request.setTitle("Riverside sorting shift");
         request.setDescription("Saturday 09:00 at the east entrance");
-        request.setCauseTags(Set.of("cleanup"));
+        request.setCauseTags(List.of("cleanup"));
         request.setOwnerId(1L);
 
         return request;
@@ -303,7 +303,7 @@ class DtoValidationTests {
         VolunteerShiftCreateRequest request =
                 validShiftRequest();
 
-        request.setCauseTags(Set.of(""));
+        request.setCauseTags(List.of(""));
 
         assertTrue(hasViolation(request, "causeTags"));
     }
@@ -314,7 +314,7 @@ class DtoValidationTests {
         VolunteerShiftCreateRequest request =
                 validShiftRequest();
 
-        request.setCauseTags(Set.of());
+        request.setCauseTags(List.of());
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -329,7 +329,7 @@ class DtoValidationTests {
 
         request.setTitle("Updated shift");
         request.setDescription("Sunday at the main entrance");
-        request.setCauseTags(Set.of("cleanup"));
+        request.setCauseTags(List.of("cleanup"));
         request.setOwnerId(1L);
 
         assertTrue(validator.validate(request).isEmpty());
@@ -362,12 +362,10 @@ class DtoValidationTests {
     }
 
     @Test
-    void shouldAcceptNullShiftPatchFields() {
+    void shouldAcceptOmittedShiftPatchFields() {
 
         VolunteerShiftPatchRequest request =
                 new VolunteerShiftPatchRequest();
-
-        request.setOwnerId(null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -400,7 +398,7 @@ class DtoValidationTests {
         VolunteerShiftPatchRequest request =
                 new VolunteerShiftPatchRequest();
 
-        request.setCauseTags(Set.of());
+        request.setCauseTags(List.of());
 
         assertTrue(validator.validate(request).isEmpty());
     }

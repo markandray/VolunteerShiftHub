@@ -5,22 +5,27 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-import java.util.Set;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
+import java.util.List;
 
 public class VolunteerShiftReplaceRequest {
 
     @NotBlank
-    @Size(max = 255)
+    @Size(min = 2, max = 100)
     private String title;
 
     @NotBlank
+    @Size(min = 5, max = 1000)
     private String description;
 
     @NotNull
-    private Set<@NotBlank @Size(max = 255) String> causeTags;
+    @Size(max = 10)
+    private List<@NotBlank @Size(min = 1, max = 40) String> causeTags;
 
     @NotNull
     @Positive
+    @JsonDeserialize(using = StrictLongDeserializer.class)
     private Long ownerId;
 
     public VolunteerShiftReplaceRequest() {
@@ -31,7 +36,7 @@ public class VolunteerShiftReplaceRequest {
     }
 
     public void setTitle(String title) {
-        this.title = title;
+        this.title = title == null ? null : title.strip();
     }
 
     public String getDescription() {
@@ -39,15 +44,20 @@ public class VolunteerShiftReplaceRequest {
     }
 
     public void setDescription(String description) {
-        this.description = description;
+        this.description =
+                description == null ? null : description.strip();
     }
 
-    public Set<String> getCauseTags() {
+    public List<String> getCauseTags() {
         return causeTags;
     }
 
-    public void setCauseTags(Set<String> causeTags) {
-        this.causeTags = causeTags;
+    public void setCauseTags(List<String> causeTags) {
+        this.causeTags = causeTags == null
+                ? null
+                : causeTags.stream()
+                        .map(tag -> tag == null ? null : tag.strip())
+                        .toList();
     }
 
     public Long getOwnerId() {
