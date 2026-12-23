@@ -154,7 +154,11 @@ public class GlobalExceptionHandler {
                                     ? "Invalid value"
                                     : error.getDefaultMessage();
 
-                            errors.putIfAbsent(parameterName, message);
+                            String field = error instanceof FieldError fieldError
+                                    ? fieldError.getField()
+                                    : parameterName;
+
+                            errors.putIfAbsent(field, message);
                         });
                     });
         }

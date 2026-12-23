@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -37,7 +39,7 @@ class DtoValidationTests {
         request.setOrganizationName("River Cleanup Collective");
         request.setEmail("river-team@example.test");
         request.setMission("Organizes riverside cleanups");
-        request.setCauses(Set.of("environment"));
+        request.setCauses(List.of("environment"));
 
         return request;
     }
@@ -126,7 +128,7 @@ class DtoValidationTests {
         OrganizerProfileCreateRequest request =
                 validOrganizerRequest();
 
-        request.setCauses(Set.of(""));
+        request.setCauses(List.of(""));
 
         assertTrue(hasViolation(request, "causes"));
     }
@@ -137,7 +139,7 @@ class DtoValidationTests {
         OrganizerProfileCreateRequest request =
                 validOrganizerRequest();
 
-        Set<String> causes = new HashSet<>();
+        List<String> causes = new ArrayList<>();
         causes.add(null);
 
         request.setCauses(causes);
@@ -151,7 +153,7 @@ class DtoValidationTests {
         OrganizerProfileCreateRequest request =
                 validOrganizerRequest();
 
-        request.setCauses(Set.of());
+        request.setCauses(List.of());
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -167,7 +169,7 @@ class DtoValidationTests {
         request.setOrganizationName("River Cleanup Collective");
         request.setEmail("river-team@example.test");
         request.setMission("Updated mission");
-        request.setCauses(Set.of("environment"));
+        request.setCauses(List.of("environment"));
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -199,12 +201,10 @@ class DtoValidationTests {
     }
 
     @Test
-    void shouldAcceptNullOrganizerPatchFields() {
+    void shouldAcceptOmittedOrganizerPatchFields() {
 
         OrganizerProfilePatchRequest request =
                 new OrganizerProfilePatchRequest();
-
-        request.setMission(null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -237,7 +237,7 @@ class DtoValidationTests {
         OrganizerProfilePatchRequest request =
                 new OrganizerProfilePatchRequest();
 
-        request.setCauses(Set.of());
+        request.setCauses(List.of());
 
         assertTrue(validator.validate(request).isEmpty());
     }

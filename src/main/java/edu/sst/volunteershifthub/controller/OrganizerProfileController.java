@@ -4,9 +4,12 @@ import edu.sst.volunteershifthub.dto.OrganizerProfileCreateRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +51,7 @@ public class OrganizerProfileController {
 
     @GetMapping("/{id}")
     public ResponseEntity<OrganizerProfileResponse> findById(
-            @PathVariable("id") Long id) {
+            @PathVariable("id") @Positive Long id) {
 
         return ResponseEntity.ok(
                 organizerService.findById(id)
@@ -57,7 +60,7 @@ public class OrganizerProfileController {
 
     @PutMapping("/{id}")
     public ResponseEntity<OrganizerProfileResponse> replace(
-            @PathVariable("id") Long id,
+            @PathVariable("id") @Positive Long id,
             @Valid @RequestBody OrganizerProfileReplaceRequest request) {
 
         return ResponseEntity.ok(
@@ -67,7 +70,7 @@ public class OrganizerProfileController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<OrganizerProfileResponse> patch(
-            @PathVariable("id") Long id,
+            @PathVariable("id") @Positive Long id,
             @Valid @RequestBody OrganizerProfilePatchRequest request) {
 
         return ResponseEntity.ok(
@@ -77,10 +80,17 @@ public class OrganizerProfileController {
 
     @GetMapping("/search")
     public ResponseEntity<List<OrganizerProfileResponse>> searchByTag(
-            @RequestParam("tag") String tag) {
+            @RequestParam("tag") @NotBlank String tag) {
+
+        String normalizedTag = tag.strip();
+
+        if (normalizedTag.isEmpty() || normalizedTag.length() > 40) {
+            throw new InvalidRequestException(
+                    "Tag must contain between 1 and 40 characters");
+        }
 
         return ResponseEntity.ok(
-                organizerService.searchByTag(tag)
+                organizerService.searchByTag(normalizedTag)
         );
     }
 }

@@ -1,27 +1,32 @@
 package edu.sst.volunteershifthub.dto;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import java.util.Set;
+import java.util.List;
 
 public class OrganizerProfilePatchRequest {
 
     @Pattern(regexp = "(?s).*\\S.*")
-    @Size(max = 255)
+    @Size(min = 2, max = 100)
     private String organizationName;
 
     @Email
     @Pattern(regexp = "(?s).*\\S.*")
-    @Size(max = 255)
+    @Size(max = 254)
     private String email;
 
     @Pattern(regexp = "(?s).*\\S.*")
+    @Size(min = 5, max = 1000)
     private String mission;
 
-    private Set<@NotBlank @Size(max = 255) String> causes;
+    @Size(max = 10)
+    private List<@NotBlank @Size(min = 1, max = 40) String> causes;
 
     public OrganizerProfilePatchRequest() {
     }
@@ -30,31 +35,43 @@ public class OrganizerProfilePatchRequest {
         return organizationName;
     }
 
+    @JsonSetter(nulls = Nulls.FAIL)
     public void setOrganizationName(String organizationName) {
-        this.organizationName = organizationName;
+        this.organizationName = organizationName == null
+                ? null : organizationName.strip();
     }
 
     public String getEmail() {
         return email;
     }
 
+    @JsonSetter(nulls = Nulls.FAIL)
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email == null
+                ? null : email.strip();
     }
 
     public String getMission() {
         return mission;
     }
 
+    @JsonSetter(nulls = Nulls.FAIL)
     public void setMission(String mission) {
-        this.mission = mission;
+        this.mission = mission == null
+                ? null : mission.strip();
     }
 
-    public Set<String> getCauses() {
+    public List<String> getCauses() {
         return causes;
     }
 
-    public void setCauses(Set<String> causes) {
-        this.causes = causes;
+    @JsonSetter(nulls = Nulls.FAIL)
+    public void setCauses(List<String> causes) {
+        this.causes = causes == null
+                ? null
+                : causes.stream()
+                        .map(cause -> cause == null
+                                ? null : cause.strip())
+                        .toList();
     }
 }
