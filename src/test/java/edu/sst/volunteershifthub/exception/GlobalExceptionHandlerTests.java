@@ -11,6 +11,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
@@ -197,6 +204,89 @@ class GlobalExceptionHandlerTests {
                 .andExpect(jsonPath("$.exception").doesNotExist());
     }
 
+    @Test
+    void shouldPreserveFrameworkNotAcceptable() throws Exception {
+
+        mockMvc.perform(get("/test-errors/framework-client"))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(jsonPath("$.message").value("Not Acceptable"))
+                .andExpect(jsonPath("$.path")
+                        .value("/test-errors/framework-client"))
+                .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    @Test
+    void shouldPreserveFrameworkServiceUnavailable() throws Exception {
+
+        mockMvc.perform(get("/test-errors/framework-server"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.message")
+                        .value("Internal server error"))
+                .andExpect(jsonPath("$.errors").isEmpty())
+                .andExpect(jsonPath("$.trace").doesNotExist())
+                .andExpect(jsonPath("$.exception").doesNotExist());
+    }
+
+    @Test
+    void shouldAlwaysReturn500FromCatchAll() {
+
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("GET", "/test-errors/direct");
+
+        var response = handler.catchAll(
+                new ResponseStatusException(HttpStatus.BAD_REQUEST),
+                request);
+
+        assertEquals(500, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals(500, response.getBody().getStatus());
+        assertEquals("Internal server error",
+                response.getBody().getMessage());
+        assertEquals("/test-errors/direct",
+                response.getBody().getPath());
+        assertTrue(response.getBody().getErrors().isEmpty());
+    }
+
+    @Test
+    void shouldDeclareSpecificFrameworkExceptionHandlers()
+            throws Exception {
+
+        var methodHandler = GlobalExceptionHandler.class.getMethod(
+                "handleMethodNotAllowed",
+                HttpRequestMethodNotSupportedException.class,
+                jakarta.servlet.http.HttpServletRequest.class);
+
+        var mediaHandler = GlobalExceptionHandler.class.getMethod(
+                "handleUnsupportedMediaType",
+                HttpMediaTypeNotSupportedException.class,
+                jakarta.servlet.http.HttpServletRequest.class);
+
+        var methodAnnotation =
+                methodHandler.getAnnotation(ExceptionHandler.class);
+
+        var mediaAnnotation =
+                mediaHandler.getAnnotation(ExceptionHandler.class);
+
+        assertNotNull(methodAnnotation);
+        assertNotNull(mediaAnnotation);
+
+        assertArrayEquals(
+                new Class<?>[]{
+                    HttpRequestMethodNotSupportedException.class
+                },
+                methodAnnotation.value());
+
+        assertArrayEquals(
+                new Class<?>[]{
+                    HttpMediaTypeNotSupportedException.class
+                },
+                mediaAnnotation.value());
+    }
+
     @RestController
     @RequestMapping("/test-errors")
     static class TestController {
@@ -253,6 +343,19 @@ class GlobalExceptionHandlerTests {
                 throw new ConstraintViolationException(
                         factory.getValidator().validate(request));
             }
+        }
+
+        @GetMapping("/framework-client")
+        public void frameworkClientError() {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_ACCEPTABLE);
+        }
+
+        @GetMapping("/framework-server")
+        public void frameworkServerError() {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Simulated private server detail");
         }
 
         @GetMapping("/unexpected")

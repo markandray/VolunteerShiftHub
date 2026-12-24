@@ -10,6 +10,9 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -211,34 +214,68 @@ public class GlobalExceptionHandler {
                 errors);
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+
+        return buildFrameworkResponse(ex, request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request) {
+
+        return buildFrameworkResponse(ex, request);
+    }
+
+    @ExceptionHandler(ErrorResponseException.class)
+    public ResponseEntity<ErrorResponse> handleFrameworkError(
+            ErrorResponseException ex,
+            HttpServletRequest request) {
+
+        return buildFrameworkResponse(ex, request);
+    }
+
+    private ResponseEntity<ErrorResponse> buildFrameworkResponse(
+            org.springframework.web.ErrorResponse frameworkError,
+            HttpServletRequest request) {
+
+        int status = frameworkError.getStatusCode().value();
+
+        HttpStatus httpStatus = HttpStatus.resolve(status);
+
+        String message = httpStatus == null
+                ? "Request failed"
+                : httpStatus.getReasonPhrase();
+
+        if (frameworkError.getStatusCode().is5xxServerError()) {
+            message = "Internal server error";
+
+            logger.error(
+                    "Framework error while processing {} {}",
+                    request.getMethod(),
+                    request.getRequestURI(),
+                    frameworkError);
+        }
+
+        ErrorResponse response = new ErrorResponse(
+                status,
+                message,
+                request.getRequestURI(),
+                Map.of());
+
+        return ResponseEntity
+                .status(frameworkError.getStatusCode())
+                .headers(frameworkError.getHeaders())
+                .body(response);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> catchAll(
             Exception ex,
             HttpServletRequest request) {
-
-        // Preserve HTTP errors already recognized by Spring MVC.
-        if (ex instanceof org.springframework.web.ErrorResponse frameworkError
-                && !frameworkError.getStatusCode().is5xxServerError()) {
-
-            int status = frameworkError.getStatusCode().value();
-
-            HttpStatus httpStatus = HttpStatus.resolve(status);
-
-            String message = httpStatus == null
-                    ? "Request failed"
-                    : httpStatus.getReasonPhrase();
-
-            ErrorResponse response = new ErrorResponse(
-                    status,
-                    message,
-                    request.getRequestURI(),
-                    Map.of());
-
-            return ResponseEntity
-                    .status(frameworkError.getStatusCode())
-                    .headers(frameworkError.getHeaders())
-                    .body(response);
-        }
 
         logger.error(
                 "Unexpected error while processing {} {}",
